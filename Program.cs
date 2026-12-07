@@ -6,14 +6,15 @@ using Microsoft.Data.Sqlite;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddMultiTenant<AppTenant, string>()
-  .WithHeaderStrategy("X-Tenant")
+  .WithRouteStrategy()
   .WithConfigurationStore();
 
 var app = builder.Build();
 
+app.UseRouting();
 app.UseMultiTenant<string>();
 
-app.MapGet("/notes", (HttpContext ctx) =>
+app.MapGet("/{__tenant__}/notes", (HttpContext ctx) =>
 {
   var tenant = ctx.GetTenantContext<AppTenant, string>().TenantInfo;
 
