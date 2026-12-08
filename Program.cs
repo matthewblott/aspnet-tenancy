@@ -7,7 +7,7 @@ using Todos;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton(new SqliteTenantStore("Data Source=tenants.db"));
+builder.Services.AddSingleton(new SqliteTenantStore("Data Source=tenants.sqlite3"));
 
 builder.Services.AddMultiTenant<AppTenant, string>()
     .WithRouteStrategy()
@@ -29,7 +29,7 @@ app.MapPost("/tenants/{id}", async (string id, SqliteTenantStore store) =>
     Id = id,
     Identifier = id,
     Name = id,
-    ConnectionString = $"Data Source={id}.db"
+    ConnectionString = $"Data Source={id}.sqlite3"
   };
 
   if (!await store.TryAddAsync(tenant))
