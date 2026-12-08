@@ -7,11 +7,16 @@ using Todos;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton(new SqliteTenantStore("Data Source=tenants.sqlite3"));
+var appFolder = Directory.GetCurrentDirectory();
+var storagePath = Path.Combine(appFolder, "storage");
+var databasePath = Path.Combine(storagePath, "tenants.sqlite3");
+var connectionString = $"Data Source={databasePath}";
+
+builder.Services.AddSingleton(new SqliteTenantStore(connectionString));
 
 builder.Services.AddMultiTenant<AppTenant, string>()
-    .WithRouteStrategy()
-    .WithStore(ServiceLifetime.Singleton, sp => sp.GetRequiredService<SqliteTenantStore>());
+  .WithRouteStrategy()
+  .WithStore(ServiceLifetime.Singleton, sp => sp.GetRequiredService<SqliteTenantStore>());
 
 var app = builder.Build();
 
@@ -29,17 +34,16 @@ app.MapPost("/tenants/{id}", async (string id, SqliteTenantStore store) =>
     Id = id,
     Identifier = id,
     Name = id,
-    ConnectionString = $"Data Source={id}.sqlite3"
+    ConnectionString = $"Data Source=storage/{id}.sqlite3"
   };
 
   if (!await store.TryAddAsync(tenant))
     return Results.Conflict("Tenant already exists");
 
-  using var db = new SqliteConnection(tenant.ConnectionString);
-  db.Open();
-  using var cmd = db.CreateCommand();
-  cmd.CommandText = "CREATE TABLE IF NOT EXISTS Notes (Id INTEGER PRIMARY KEY, Text TEXT);";
-  cmd.ExecuteNonQuery();
+  var sourceFile = Path.Combine(storagePath, "notes.sqlite3");
+  var destinationFile = Path.Combine(storagePath, $"{id}.sqlite3");
+
+  File.Copy(sourceFile, destinationFile);
 
   return Results.Created($"/{id}/notes", new { tenant = id });
 });
@@ -57,7 +61,6 @@ app.MapGet("/{__tenant__}/notes", (HttpContext ctx) =>
   using var cmd = db.CreateCommand();
 
   cmd.CommandText = """
-    CREATE TABLE IF NOT EXISTS Notes (Id INTEGER PRIMARY KEY, Text TEXT);
     INSERT INTO Notes (Text) VALUES ($t);
     SELECT Id, Text FROM Notes;
     """;

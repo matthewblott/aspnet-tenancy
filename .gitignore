@@ -685,6 +685,8 @@ dist
 # End of https://www.toptal.com/developers/gitignore/api/macos,jetbrains,csharp,node
 
 # Custom
-storage
 bin
 obj
+storage/*
+!storage/tenants.sqlite3
+!storage/notes.sqlite3
