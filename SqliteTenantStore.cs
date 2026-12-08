@@ -6,42 +6,33 @@ using Finbuckle.MultiTenant.Abstractions;
 public class SqliteTenantStore : IMultiTenantStore<AppTenant, string>
 {
   public Task<bool> AddAsync(AppTenant tenantInfo, CancellationToken cancellationToken = default) =>
-      throw new NotSupportedException("Tenant records are provisioned with their account.");
+    throw new NotSupportedException("Tenant records are provisioned with their account.");
 
   public Task<bool> UpdateAsync(AppTenant tenantInfo, CancellationToken cancellationToken = default) =>
-      throw new NotSupportedException("Tenant identifiers are immutable.");
+    throw new NotSupportedException("Tenant identifiers are immutable.");
 
   public Task<bool> RemoveAsync(string id, CancellationToken cancellationToken = default) =>
-      throw new NotSupportedException("Tenant records are removed with their account.");
+    throw new NotSupportedException("Tenant records are removed with their account.");
 
   public Task<bool> RemoveByIdentifierAsync(string identifier, CancellationToken cancellationToken = default) =>
-      throw new NotSupportedException("Tenant records are removed with their account.");
+    throw new NotSupportedException("Tenant records are removed with their account.");
 
-  // Todo
   public Task<AppTenant?> GetByIdentifierAsync(string identifier, CancellationToken cancellationToken = default) =>
-      FindAsync(identifier, cancellationToken);
+    FindAsync(identifier, cancellationToken);
 
   public Task<AppTenant?> GetAsync(string id, CancellationToken cancellationToken = default) =>
-      FindAsync(id, cancellationToken);
+    FindAsync(id, cancellationToken);
 
   public Task<IEnumerable<AppTenant>> GetAllAsync(CancellationToken cancellationToken = default) =>
-      GetAllAsync(int.MaxValue, 0, cancellationToken);
+    GetAllAsync(int.MaxValue, 0, cancellationToken);
 
   public async Task<IEnumerable<AppTenant>> GetAllAsync(
-      int take,
-      int skip,
-      CancellationToken cancellationToken = default)
+    int take,
+    int skip,
+    CancellationToken cancellationToken = default)
   {
     throw new NotSupportedException();
   }
-
-  // Todo
-  // private async Task<AppTenant?> FindAsync(
-  //     string value,
-  //     CancellationToken cancellationToken)
-  // {
-  //   throw new NotSupportedException();
-  // }
 
   private async Task<AppTenant?> FindAsync(string value, CancellationToken cancellationToken)
   {
@@ -111,16 +102,16 @@ public class SqliteTenantStore : IMultiTenantStore<AppTenant, string>
   }
 
   public Task<AppTenant?> TryGetAsync(string id) =>
-      Task.FromResult(Query("WHERE Id=$v", id).FirstOrDefault());
+    Task.FromResult(Query("WHERE Id=$v", id).FirstOrDefault());
 
   public Task<AppTenant?> TryGetByIdentifierAsync(string identifier) =>
-      Task.FromResult(Query("WHERE Identifier=$v", identifier).FirstOrDefault());
+    Task.FromResult(Query("WHERE Identifier=$v", identifier).FirstOrDefault());
 
   public Task<IEnumerable<AppTenant>> GetAllAsync() =>
-      Task.FromResult<IEnumerable<AppTenant>>(Query("", null).ToList());
+    Task.FromResult<IEnumerable<AppTenant>>(Query("", null).ToList());
 
   public Task<IEnumerable<AppTenant>> GetAllAsync(int take, int skip) =>
-      Task.FromResult<IEnumerable<AppTenant>>(Query("LIMIT $take OFFSET $skip", null, take, skip).ToList());
+    Task.FromResult<IEnumerable<AppTenant>>(Query("LIMIT $take OFFSET $skip", null, take, skip).ToList());
 
   // --- helpers ---
   private SqliteConnection Open()

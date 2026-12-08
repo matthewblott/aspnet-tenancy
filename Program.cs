@@ -1,4 +1,3 @@
-// using Finbuckle.MultiTenant.Abstractions;
 using Finbuckle.MultiTenant.AspNetCore.Extensions;
 using Finbuckle.MultiTenant.Extensions;
 using Microsoft.Data.Sqlite;
@@ -8,15 +7,11 @@ using Todos;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// builder.Services.AddMultiTenant<AppTenant, string>()
-//   .WithRouteStrategy()
-//   .WithStore<SqliteTenantStore>(ServiceLifetime.Singleton, "Data Source=tenants.db");
-
-builder.Services.AddSingleton(new SqliteTenantStore("Data Source=tenants.db"));
+builder.Services.AddSingleton(new SqliteTenantStore("Data Source=storage/tenants.sqlite3"));
 
 builder.Services.AddMultiTenant<AppTenant, string>()
-    .WithRouteStrategy()
-    .WithStore(ServiceLifetime.Singleton, sp => sp.GetRequiredService<SqliteTenantStore>());
+  .WithRouteStrategy()
+  .WithStore(ServiceLifetime.Singleton, sp => sp.GetRequiredService<SqliteTenantStore>());
 
 var app = builder.Build();
 
@@ -24,7 +19,6 @@ app.UseRouting();
 app.UseMultiTenant<string>();
 
 // Provision a new tenant: register it, then create its database
-// app.MapPost("/tenants/{id}", async (string id, IMultiTenantStore<AppTenant, string> store) =>
 app.MapPost("/tenants/{id}", async (string id, SqliteTenantStore store) =>
 {
   if (!Regex.IsMatch(id, "^[a-z0-9-]{1,32}$"))   // id becomes a filename, so keep it strict
@@ -35,7 +29,7 @@ app.MapPost("/tenants/{id}", async (string id, SqliteTenantStore store) =>
     Id = id,
     Identifier = id,
     Name = id,
-    ConnectionString = $"Data Source={id}.db"
+    ConnectionString = $"Data Source=storage/{id}.sqlite3"
   };
 
   if (!await store.TryAddAsync(tenant))
