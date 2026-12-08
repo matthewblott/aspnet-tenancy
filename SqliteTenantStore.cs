@@ -3,8 +3,10 @@ namespace Todos;
 using Microsoft.Data.Sqlite;
 using Finbuckle.MultiTenant.Abstractions;
 
-public class SqliteTenantStore : IMultiTenantStore<AppTenant, string>
+public class SqliteTenantStore(string connectionString) : IMultiTenantStore<AppTenant, string>
 {
+  private readonly string _connectionString = connectionString;
+
   public Task<bool> AddAsync(AppTenant tenantInfo, CancellationToken cancellationToken = default) =>
     throw new NotSupportedException("Tenant records are provisioned with their account.");
 
@@ -36,7 +38,7 @@ public class SqliteTenantStore : IMultiTenantStore<AppTenant, string>
 
   private async Task<AppTenant?> FindAsync(string value, CancellationToken cancellationToken)
   {
-    await using var db = new SqliteConnection(_cs);
+    await using var db = new SqliteConnection(_connectionString);
     await db.OpenAsync(cancellationToken);
 
     await using var cmd = db.CreateCommand();
@@ -53,22 +55,6 @@ public class SqliteTenantStore : IMultiTenantStore<AppTenant, string>
       Name = r.IsDBNull(2) ? null : r.GetString(2),
       ConnectionString = r.IsDBNull(3) ? null : r.GetString(3)
     };
-  }
-
-  private readonly string _cs;
-
-  public SqliteTenantStore(string connectionString)
-  {
-    _cs = connectionString;
-    using var db = Open();
-    Exec(db, """
-      CREATE TABLE IF NOT EXISTS Tenants (
-        Id TEXT PRIMARY KEY,
-        Identifier TEXT NOT NULL UNIQUE,
-        Name TEXT,
-        ConnectionString TEXT
-      );
-      """);
   }
 
   public Task<bool> TryAddAsync(AppTenant t)
@@ -111,12 +97,12 @@ public class SqliteTenantStore : IMultiTenantStore<AppTenant, string>
     Task.FromResult<IEnumerable<AppTenant>>(Query("", null).ToList());
 
   public Task<IEnumerable<AppTenant>> GetAllAsync(int take, int skip) =>
-    Task.FromResult<IEnumerable<AppTenant>>(Query("LIMIT $take OFFSET $skip", null, take, skip).ToList());
+      Task.FromResult<IEnumerable<AppTenant>>(Query("LIMIT $take OFFSET $skip", null, take, skip).ToList());
 
   // --- helpers ---
   private SqliteConnection Open()
   {
-    var db = new SqliteConnection(_cs);
+    var db = new SqliteConnection(_connectionString);
     db.Open();
     return db;
   }

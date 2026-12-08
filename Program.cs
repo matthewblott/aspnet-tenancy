@@ -7,11 +7,11 @@ using Todos;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton(new SqliteTenantStore("Data Source=storage/tenants.sqlite3"));
+builder.Services.AddSingleton(new SqliteTenantStore("Data Source=tenants.db"));
 
 builder.Services.AddMultiTenant<AppTenant, string>()
-  .WithRouteStrategy()
-  .WithStore(ServiceLifetime.Singleton, sp => sp.GetRequiredService<SqliteTenantStore>());
+    .WithRouteStrategy()
+    .WithStore(ServiceLifetime.Singleton, sp => sp.GetRequiredService<SqliteTenantStore>());
 
 var app = builder.Build();
 
@@ -29,7 +29,7 @@ app.MapPost("/tenants/{id}", async (string id, SqliteTenantStore store) =>
     Id = id,
     Identifier = id,
     Name = id,
-    ConnectionString = $"Data Source=storage/{id}.sqlite3"
+    ConnectionString = $"Data Source={id}.db"
   };
 
   if (!await store.TryAddAsync(tenant))
@@ -69,18 +69,5 @@ app.MapGet("/{__tenant__}/notes", (HttpContext ctx) =>
   while (r.Read()) rows.Add(new { Id = r.GetInt64(0), Text = r.GetString(1) });
   return Results.Ok(new { tenant = tenant.Identifier, rows });
 });
-
-// app.MapGet("/{__tenant__}/notes", async (HttpContext ctx, SqliteTenantStore store) =>
-// {
-//   var mtc = ctx.GetTenantContext<AppTenant, string>();
-//   var direct = await store.TryGetByIdentifierAsync("initech");
-//    
-//   return Results.Ok(new
-//   {
-//     resolved = mtc.IsResolved,
-//     store = mtc.TenantInfo?.ToString(),
-//     directLookupFound = direct is not null
-//   });
-// });
 
 app.Run();
