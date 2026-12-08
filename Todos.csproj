@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Finbuckle.MultiTenant.Abstractions" Version="11.0.*" />
     <PackageReference Include="Finbuckle.MultiTenant.AspNetCore" Version="11.0.*" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.*" />
     <PackageReference Include="Dapper" Version="2.1.*" />
