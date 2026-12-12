@@ -2,6 +2,7 @@ using Finbuckle.MultiTenant.AspNetCore.Extensions;
 using Finbuckle.MultiTenant.Extensions;
 using Microsoft.Data.Sqlite;
 using System.Text.RegularExpressions;
+using Finbuckle.MultiTenant.Abstractions;
 
 using Todos;
 
@@ -14,7 +15,7 @@ var connectionString = $"Data Source={databasePath}";
 
 builder.Services.AddSingleton(new SqliteTenantStore(connectionString));
 
-builder.Services.AddMultiTenant<AppTenant, string>()
+builder.Services.AddMultiTenant<TenantInfo<string>, string>()
   .WithRouteStrategy()
   .WithStore(ServiceLifetime.Singleton, sp => sp.GetRequiredService<SqliteTenantStore>());
 
@@ -29,12 +30,10 @@ app.MapPost("/tenants/{id}", async (string id, SqliteTenantStore store) =>
   if (!Regex.IsMatch(id, "^[a-z0-9-]{1,32}$"))   // id becomes a filename, so keep it strict
     return Results.BadRequest("Invalid tenant id");
 
-  var tenant = new AppTenant
+  var tenant = new TenantInfo<string>
   {
     Id = id,
     Identifier = id,
-    Name = id,
-    ConnectionString = $"Data Source=storage/{id}.sqlite3"
   };
 
   if (!await store.TryAddAsync(tenant))
@@ -50,11 +49,13 @@ app.MapPost("/tenants/{id}", async (string id, SqliteTenantStore store) =>
 
 app.MapGet("/{__tenant__}/notes", (HttpContext ctx) =>
 {
-  var tenant = ctx.GetTenantContext<AppTenant, string>().TenantInfo;
+  var tenant = ctx.GetTenantContext<TenantInfo<string>, string>().TenantInfo;
 
   if (tenant is null) return Results.BadRequest("Unknown tenant");
+  
+  var tenantConnectionString = $"Data Source=storage/{tenant.Identifier}.sqlite3";
 
-  using var db = new SqliteConnection(tenant.ConnectionString);
+  using var db = new SqliteConnection(tenantConnectionString);
 
   db.Open();
 
@@ -65,7 +66,7 @@ app.MapGet("/{__tenant__}/notes", (HttpContext ctx) =>
     SELECT Id, Text FROM Notes;
     """;
 
-  cmd.Parameters.AddWithValue("$t", $"Hello from {tenant.Name}");
+  cmd.Parameters.AddWithValue("$t", $"Hello from {tenant.Identifier}");
 
   var rows = new List<object>();
   using var r = cmd.ExecuteReader();

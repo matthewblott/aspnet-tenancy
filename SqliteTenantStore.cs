@@ -3,14 +3,14 @@ namespace Todos;
 using Microsoft.Data.Sqlite;
 using Finbuckle.MultiTenant.Abstractions;
 
-public class SqliteTenantStore(string connectionString) : IMultiTenantStore<AppTenant, string>
+public class SqliteTenantStore(string connectionString) : IMultiTenantStore<TenantInfo<string>, string>
 {
   private readonly string _connectionString = connectionString;
 
-  public Task<bool> AddAsync(AppTenant tenantInfo, CancellationToken cancellationToken = default) =>
+  public Task<bool> AddAsync(TenantInfo<string> tenantInfo, CancellationToken cancellationToken = default) =>
     throw new NotSupportedException("Tenant records are provisioned with their account.");
 
-  public Task<bool> UpdateAsync(AppTenant tenantInfo, CancellationToken cancellationToken = default) =>
+  public Task<bool> UpdateAsync(TenantInfo<string> tenantInfo, CancellationToken cancellationToken = default) =>
     throw new NotSupportedException("Tenant identifiers are immutable.");
 
   public Task<bool> RemoveAsync(string id, CancellationToken cancellationToken = default) =>
@@ -19,50 +19,42 @@ public class SqliteTenantStore(string connectionString) : IMultiTenantStore<AppT
   public Task<bool> RemoveByIdentifierAsync(string identifier, CancellationToken cancellationToken = default) =>
     throw new NotSupportedException("Tenant records are removed with their account.");
 
-  public Task<AppTenant?> GetByIdentifierAsync(string identifier, CancellationToken cancellationToken = default) =>
+  public async Task<IEnumerable<TenantInfo<string>>> GetAllAsync(int take, int skip, CancellationToken cancellationToken = default) =>
+    throw new NotSupportedException();
+
+  public Task<bool> TryUpdateAsync(TenantInfo<string> t) =>
+    throw new NotSupportedException();
+
+  public Task<IEnumerable<TenantInfo<string>>> GetAllAsync(int take, int skip) =>
+    throw new NotSupportedException();
+
+  public Task<IEnumerable<TenantInfo<string>>> GetAllAsync() =>
+    throw new NotSupportedException();  
+
+  public Task<IEnumerable<TenantInfo<string>>> GetAllAsync(CancellationToken cancellationToken = default) =>
+    throw new NotSupportedException();
+
+  public Task<bool> TryRemoveAsync(string identifier) =>
+    throw new NotSupportedException();
+
+  public Task<TenantInfo<string>?> TryGetAsync(string id) =>
+    throw new NotSupportedException();
+
+  public Task<TenantInfo<string>?> TryGetByIdentifierAsync(string identifier) =>
+    throw new NotSupportedException();
+
+  public Task<TenantInfo<string>?> GetAsync(string id, CancellationToken cancellationToken = default) =>
+    throw new NotSupportedException();
+
+  public Task<TenantInfo<string>?> GetByIdentifierAsync(string identifier, CancellationToken cancellationToken = default) =>
     FindAsync(identifier, cancellationToken);
 
-  public Task<AppTenant?> GetAsync(string id, CancellationToken cancellationToken = default) =>
-    FindAsync(id, cancellationToken);
-
-  public Task<IEnumerable<AppTenant>> GetAllAsync(CancellationToken cancellationToken = default) =>
-    GetAllAsync(int.MaxValue, 0, cancellationToken);
-
-  public async Task<IEnumerable<AppTenant>> GetAllAsync(
-    int take,
-    int skip,
-    CancellationToken cancellationToken = default)
-  {
-    throw new NotSupportedException();
-  }
-
-  private async Task<AppTenant?> FindAsync(string value, CancellationToken cancellationToken)
-  {
-    await using var db = new SqliteConnection(_connectionString);
-    await db.OpenAsync(cancellationToken);
-
-    await using var cmd = db.CreateCommand();
-    cmd.CommandText = "SELECT Id, Identifier, Name, ConnectionString FROM Tenants WHERE Identifier = $v";
-    cmd.Parameters.AddWithValue("$v", value);
-
-    await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
-    if (!await r.ReadAsync(cancellationToken)) return null;
-
-    return new AppTenant
-    {
-      Id = r.GetString(0),
-      Identifier = r.GetString(1),
-      Name = r.IsDBNull(2) ? null : r.GetString(2),
-      ConnectionString = r.IsDBNull(3) ? null : r.GetString(3)
-    };
-  }
-
-  public Task<bool> TryAddAsync(AppTenant t)
+  public Task<bool> TryAddAsync(TenantInfo<string> t)
   {
     try
     {
       using var db = Open();
-      Exec(db, "INSERT INTO Tenants VALUES ($id, $ident, $name, $cs)", t);
+      Exec(db, "INSERT INTO Tenants VALUES ($id, $ident)", t);
       return Task.FromResult(true);
     }
     catch (SqliteException e) when (e.SqliteErrorCode == 19) // constraint violation
@@ -71,33 +63,24 @@ public class SqliteTenantStore(string connectionString) : IMultiTenantStore<AppT
     }
   }
 
-  public Task<bool> TryUpdateAsync(AppTenant t)
+  private async Task<TenantInfo<string>?> FindAsync(string value, CancellationToken cancellationToken)
   {
-    using var db = Open();
-    var n = Exec(db, "UPDATE Tenants SET Identifier=$ident, Name=$name, ConnectionString=$cs WHERE Id=$id", t);
-    return Task.FromResult(n > 0);
+    await using var db = new SqliteConnection(_connectionString);
+    await db.OpenAsync(cancellationToken);
+
+    await using var cmd = db.CreateCommand();
+    cmd.CommandText = "SELECT Id, Identifier FROM Tenants WHERE Identifier = $v";
+    cmd.Parameters.AddWithValue("$v", value);
+
+    await using var r = await cmd.ExecuteReaderAsync(cancellationToken);
+    if (!await r.ReadAsync(cancellationToken)) return null;
+
+    return new TenantInfo<string>
+    {
+      Id = r.GetString(0),
+      Identifier = r.GetString(1),
+    };
   }
-
-  public Task<bool> TryRemoveAsync(string identifier)
-  {
-    using var db = Open();
-    using var cmd = db.CreateCommand();
-    cmd.CommandText = "DELETE FROM Tenants WHERE Identifier = $ident";
-    cmd.Parameters.AddWithValue("$ident", identifier);
-    return Task.FromResult(cmd.ExecuteNonQuery() > 0);
-  }
-
-  public Task<AppTenant?> TryGetAsync(string id) =>
-    Task.FromResult(Query("WHERE Id=$v", id).FirstOrDefault());
-
-  public Task<AppTenant?> TryGetByIdentifierAsync(string identifier) =>
-    Task.FromResult(Query("WHERE Identifier=$v", identifier).FirstOrDefault());
-
-  public Task<IEnumerable<AppTenant>> GetAllAsync() =>
-    Task.FromResult<IEnumerable<AppTenant>>(Query("", null).ToList());
-
-  public Task<IEnumerable<AppTenant>> GetAllAsync(int take, int skip) =>
-      Task.FromResult<IEnumerable<AppTenant>>(Query("LIMIT $take OFFSET $skip", null, take, skip).ToList());
 
   // --- helpers ---
   private SqliteConnection Open()
@@ -107,7 +90,7 @@ public class SqliteTenantStore(string connectionString) : IMultiTenantStore<AppT
     return db;
   }
 
-  private static int Exec(SqliteConnection db, string sql, AppTenant? t = null)
+  private static int Exec(SqliteConnection db, string sql, TenantInfo<string>? t = null)
   {
     using var cmd = db.CreateCommand();
     cmd.CommandText = sql;
@@ -115,28 +98,7 @@ public class SqliteTenantStore(string connectionString) : IMultiTenantStore<AppT
     {
       cmd.Parameters.AddWithValue("$id", t.Id ?? (object)DBNull.Value);
       cmd.Parameters.AddWithValue("$ident", t.Identifier ?? (object)DBNull.Value);
-      cmd.Parameters.AddWithValue("$name", t.Name ?? (object)DBNull.Value);
-      cmd.Parameters.AddWithValue("$cs", t.ConnectionString ?? (object)DBNull.Value);
     }
     return cmd.ExecuteNonQuery();
-  }
-
-  private IEnumerable<AppTenant> Query(string clause, string? value, int take = 0, int skip = 0)
-  {
-    using var db = Open();
-    using var cmd = db.CreateCommand();
-    cmd.CommandText = "SELECT Id, Identifier, Name, ConnectionString FROM Tenants " + clause;
-    if (value is not null) cmd.Parameters.AddWithValue("$v", value);
-    if (take > 0) { cmd.Parameters.AddWithValue("$take", take); cmd.Parameters.AddWithValue("$skip", skip); }
-
-    using var r = cmd.ExecuteReader();
-    while (r.Read())
-      yield return new AppTenant
-      {
-        Id = r.GetString(0),
-        Identifier = r.GetString(1),
-        Name = r.IsDBNull(2) ? null : r.GetString(2),
-        ConnectionString = r.IsDBNull(3) ? null : r.GetString(3)
-      };
   }
 }
